@@ -1,7 +1,7 @@
 # Calculadora Científica
 
 Calculadora científica instalable (PWA). Una vez instalada funciona sin internet.
-Tiene 8 diseños, 4 tipos de pantalla, 3 marcos, intro al abrir y vibración. Se cambian desde el botón de ajustes (arriba a la derecha). Se guardan solos en el dispositivo.
+Tiene 8 diseños, 4 tipos de pantalla, 3 marcos, intro al abrir e historial de cuentas. Se cambian desde el botón de ajustes (arriba a la derecha). Se guardan solos en el dispositivo.
 
 ## Probarla en tu PC
 - Doble clic en `index.html`. Anda, pero así no se puede instalar.

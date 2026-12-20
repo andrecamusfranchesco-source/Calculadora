@@ -82,6 +82,12 @@ body{margin:0;min-height:100%;overscroll-behavior:none;-webkit-user-select:none;
 .tg{width:44px;height:26px;border:0;border-radius:13px;background:var(--l);position:relative;cursor:pointer}
 .tg::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--br);transition:transform .15s}
 .tg[aria-checked=true]{background:var(--o)}.tg[aria-checked=true]::after{transform:translateX(18px);background:var(--oi)}
+.hist{max-height:132px;overflow-y:auto;border-radius:10px;background:var(--l)}
+.hist button{display:flex;justify-content:space-between;gap:10px;width:100%;padding:9px 12px;border:0;background:none;color:inherit;text-align:left;font:500 12px 'Share Tech Mono',ui-monospace,monospace;cursor:pointer}
+.hist button+button{border-top:1px solid var(--h)}
+.hist span{opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist b{font-weight:700;white-space:nowrap}
+.hist p{margin:0;padding:12px;font-size:12px;opacity:.65}
 .note{margin:8px 0 0;font-size:11px;opacity:.65}
 .done{margin-top:16px;width:100%;height:46px;border:0;border-radius:12px;background:var(--q);color:var(--qi);font:700 15px 'Sora',system-ui,sans-serif;box-shadow:0 4px 0 var(--qe);cursor:pointer}
 #splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0d0c1c;color:#e9e6ff;text-align:center;transition:opacity .3s}
@@ -112,12 +118,13 @@ body{margin:0;min-height:100%;overscroll-behavior:none;-webkit-user-select:none;
   <p class="hint">También anda con el teclado: Enter calcula, Esc borra todo.</p>
   <section class="panel" id="panel" role="dialog" aria-label="Ajustes">
     <h2>Ajustes</h2>
+    <h3>Historial</h3><div class="hist" id="hist"></div>
+    <div class="chips2" style="margin-top:8px"><button id="hclr" type="button">Borrar historial</button></div>
     <h3>Diseño</h3><div class="sw" id="swD"></div>
     <h3>Pantalla</h3><div class="chips2" id="swL"></div>
     <h3>Marco</h3><div class="chips2" id="swM"></div>
     <h3>General</h3>
     <div class="row"><span>Intro al abrir</span><button class="tg" id="tgI" type="button" role="switch" aria-label="Intro al abrir"></button></div>
-    <div class="row"><span>Vibrar al tocar</span><button class="tg" id="tgV" type="button" role="switch" aria-label="Vibrar al tocar"></button></div>
     <div id="instSec"><h3>Instalar</h3><div class="chips2"><button id="inst" type="button" hidden>Instalar app</button></div>
     <p class="note">iPhone o iPad: tocá Compartir y después Agregar a pantalla de inicio.</p></div>
     <button class="done" id="done" type="button">Listo</button>
@@ -283,6 +290,7 @@ function equals(){
   if(!expr||justEval)return;
   try{ans=evaluate(expr);justEval=true;err=false}
   catch(e){err=true}
+  if(justEval&&!err&&window.addHist)window.addHist(expr,fmt(ans));
   shift=false;render();
 }
 function ac(){expr='';justEval=false;err=false;shift=false;render()}
@@ -317,6 +325,7 @@ document.addEventListener('keydown',function(e){
   }
   if(btn){btn.classList.add('hit');setTimeout(function(){btn.classList.remove('hit')},90)}
 });
+window.calcApi={insert:function(t){press(t)}};
 render();
 })();
 </script>
@@ -336,7 +345,7 @@ var D=[
 ];
 var LC=[['verde','Verde'],['ambar','Ámbar'],['azul','Azul neón'],['blanco','Blanco']];
 var FR=[['suave','Suave'],['recto','Recto'],['metal','Metal']];
-var S={d:0,l:'verde',m:'suave',i:true,v:true};
+var S={d:0,l:'verde',m:'suave',i:true};
 try{var g=JSON.parse(localStorage.getItem('calc-ajustes')||'{}');for(var k in g)if(k in S)S[k]=g[k]}catch(e){}
 function save(){try{localStorage.setItem('calc-ajustes',JSON.stringify(S))}catch(e){}}
 var G=[['swD','d'],['swL','l'],['swM','m']];
@@ -350,7 +359,7 @@ function group(id,key,items){
 }
 group('swD','d',D.map(function(d,i){return [i,'<i style="background:linear-gradient(135deg,'+d[1][0]+' 50%,'+d[1][9]+' 50%)"></i>'+d[0]]}));
 group('swL','l',LC);group('swM','m',FR);
-[['tgI','i'],['tgV','v']].forEach(function(p){$(p[0]).onclick=function(){S[p[1]]=!S[p[1]];save();paint()}});
+[['tgI','i']].forEach(function(p){$(p[0]).onclick=function(){S[p[1]]=!S[p[1]];save();paint()}});
 function paint(){
   var t=(D[S.d]||D[0])[1];
   V.forEach(function(v,i){calc.style.setProperty(v,t[i])});
@@ -358,9 +367,26 @@ function paint(){
   var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=t[0];
   G.forEach(function(x){Array.prototype.forEach.call($(x[0]).children,function(b){
     var on=b.dataset.v===String(S[x[1]]);b.className=on?'on':'';b.setAttribute('aria-pressed',on)})});
-  $('tgI').setAttribute('aria-checked',S.i);$('tgV').setAttribute('aria-checked',S.v);
+  $('tgI').setAttribute('aria-checked',S.i);
 }
 paint();
+var H=[];try{H=JSON.parse(localStorage.getItem('calc-historial')||'[]')}catch(e){}
+function saveH(){try{localStorage.setItem('calc-historial',JSON.stringify(H))}catch(e){}}
+function drawH(){
+  var box=$('hist');box.innerHTML='';
+  if(!H.length){var p=document.createElement('p');p.textContent='Todavía no hiciste cuentas.';box.appendChild(p);return}
+  H.forEach(function(h){
+    var b=document.createElement('button');b.type='button';
+    var a=document.createElement('span');a.textContent=h[0];
+    var r=document.createElement('b');r.textContent='= '+h[1];
+    b.appendChild(a);b.appendChild(r);
+    b.onclick=function(){closeP();window.calcApi.insert(h[1])};
+    box.appendChild(b);
+  });
+}
+window.addHist=function(e,r){H.unshift([e,r]);H=H.slice(0,30);saveH();drawH()};
+$('hclr').onclick=function(){H=[];saveH();drawH()};
+drawH();
 var panel=$('panel');
 function openP(){panel.classList.add('open');$('done').focus()}
 function closeP(){panel.classList.remove('open');$('gear').focus()}
@@ -368,13 +394,6 @@ $('gear').onclick=openP;$('done').onclick=closeP;
 document.addEventListener('keydown',function(e){
   if(panel.classList.contains('open')){if(e.key==='Escape')closeP();e.stopPropagation()}
 },true);
-var hl=document.createElement('label');hl.setAttribute('aria-hidden','true');
-hl.style.cssText='position:fixed;left:-99px;top:-99px;opacity:0;pointer-events:none';
-hl.innerHTML='<input type="checkbox" switch tabindex="-1">';document.body.appendChild(hl);
-$('keys').addEventListener('click',function(e){
-  if(!S.v||!e.target.closest('.key'))return;
-  try{if(navigator.vibrate)navigator.vibrate(12);else hl.click()}catch(x){}
-},{passive:true});
 var dp;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e;$('inst').hidden=false});
 $('inst').onclick=function(){if(dp){dp.prompt();dp=null;$('inst').hidden=true}};
